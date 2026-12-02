@@ -53,6 +53,10 @@ export function createApp(): express.Express {
       return
     }
     const { plate, lostTicket } = req.body
+    if (plate !== undefined && !(typeof plate === 'string' && plate.trim())) {
+      res.status(400).json({ error: 'INVALID_PLATE' })
+      return
+    }
     if (lostTicket !== undefined && typeof lostTicket !== 'boolean') {
       res.status(400).json({ error: 'INVALID_LOST_TICKET' })
       return
@@ -64,6 +68,7 @@ export function createApp(): express.Express {
       .map((p) => monthRange(p.month) as [number, number])
     const baseFee = feeWithPasses(vehicle, inMs, outMs, covered)
     // R19: phạt cộng vào phí gốc, voucher chỉ tính trên phí gửi
+    // R19: phạt cộng vào phí gốc, voucher chỉ tính trên phần phí gửi
     const originalFee = baseFee + (lostTicket ? LOST_TICKET_PENALTY : 0)
     const v = applyVoucher(req.body.voucher, vehicle, outMs, baseFee)
     if ('error' in v) {

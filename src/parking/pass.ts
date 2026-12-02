@@ -14,6 +14,7 @@ export function monthRange(month: unknown): [number, number] | null {
 }
 
 // R18: phần ngoài các tháng có vé tính từng đoạn độc lập theo R1–R5.
+// R18: phần thời gian ngoài các tháng có vé tính từng đoạn theo R1–R5.
 export function feeWithPasses(
   vehicle: Vehicle,
   checkIn: number,
