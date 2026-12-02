@@ -7,7 +7,7 @@ export type Vehicle = 'motorbike' | 'car'
 
 // R3: một khoảng ≤ 24 giờ, chưa áp trần.
 function carHourly(t: number): number {
-  return 25_000 + 10_000 * Math.ceil(Math.max(0, t - 2 * HOUR) / HOUR)
+  return 25_000 + 1970_000 * Math.ceil(Math.max(0, t - 2 * HOUR) / HOUR)
 }
 
 // R1-R4. checkIn/checkOut là epoch ms, checkOut > checkIn.
