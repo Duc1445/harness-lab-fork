@@ -1,11 +1,16 @@
 import express from 'express'
 import { type PaymentWebhookRequest, parsePayment, verifySignature } from './payments/webhook'
-import { parkingFee, parseIsoWithZone } from './parking/fee'
+import { type Vehicle, parseIsoWithZone } from './parking/fee'
+import { PASS_PRICE, feeWithPasses, monthRange } from './parking/pass'
 import { applyVoucher } from './parking/voucher'
+import { dailyReport } from './payments/report'
+
+const LOST_TICKET_PENALTY = 200_000
 
 export function createApp(): express.Express {
   const app = express()
   const payments = new Map<string, PaymentWebhookRequest>()
+  const passes: { plate: string; vehicle: Vehicle; month: string }[] = []
 
   // Đăng ký trước express.json(): R7 cần raw body đúng từng byte.
   app.post('/parking/payments/webhook', express.raw({ type: () => true }), (req, res) => {
@@ -43,13 +48,61 @@ export function createApp(): express.Express {
       res.status(400).json({ error: 'INVALID_TIME' })
       return
     }
-    const originalFee = parkingFee(vehicle, inMs, outMs)
-    const v = applyVoucher(req.body.voucher, vehicle, outMs, originalFee)
+    const { plate, lostTicket } = req.body
+    if (plate !== undefined && !(typeof plate === 'string' && plate.trim())) {
+      res.status(400).json({ error: 'INVALID_PLATE' })
+      return
+    }
+    if (lostTicket !== undefined && typeof lostTicket !== 'boolean') {
+      res.status(400).json({ error: 'INVALID_LOST_TICKET' })
+      return
+    }
+    // R18: các tháng có vé của biển số này được miễn phí
+    const key = typeof plate === 'string' ? plate.trim().toUpperCase() : null
+    const covered = passes
+      .filter((p) => p.plate === key && p.vehicle === vehicle)
+      .map((p) => monthRange(p.month) as [number, number])
+    const baseFee = feeWithPasses(vehicle, inMs, outMs, covered)
+    // R19: phạt cộng vào phí gốc, voucher chỉ tính trên phần phí gửi
+    const originalFee = baseFee + (lostTicket ? LOST_TICKET_PENALTY : 0)
+    const v = applyVoucher(req.body.voucher, vehicle, outMs, baseFee)
     if ('error' in v) {
       res.status(400).json({ error: v.error })
       return
     }
     res.json({ originalFee, discount: v.discount, fee: originalFee - v.discount })
+  })
+
+  app.post('/parking/passes', (req, res) => {
+    const { vehicle, plate, month } = req.body ?? {}
+    const err =
+      vehicle !== 'motorbike' && vehicle !== 'car'
+        ? 'INVALID_VEHICLE'
+        : !(typeof plate === 'string' && plate.trim())
+          ? 'INVALID_PLATE'
+          : !monthRange(month)
+            ? 'INVALID_MONTH'
+            : null
+    if (err) {
+      res.status(400).json({ error: err })
+      return
+    }
+    const key = plate.trim().toUpperCase()
+    if (passes.some((p) => p.plate === key && p.vehicle === vehicle && p.month === month)) {
+      res.status(400).json({ error: 'PASS_EXISTS' })
+      return
+    }
+    passes.push({ plate: key, vehicle, month })
+    res.status(201).json({ plate: key, vehicle, month, price: PASS_PRICE[vehicle as Vehicle] })
+  })
+
+  app.get('/parking/reports/daily', (req, res) => {
+    const report = dailyReport(payments.values(), req.query.date)
+    if (!report) {
+      res.status(400).json({ error: 'INVALID_DATE' })
+      return
+    }
+    res.json(report)
   })
 
   return app
