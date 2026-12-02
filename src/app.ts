@@ -42,6 +42,10 @@ export function createApp(): express.Express {
       res.status(400).json({ error: 'INVALID_VEHICLE' })
       return
     }
+    if (req.body.plate !== undefined && !(typeof req.body.plate === 'string' && req.body.plate.trim())) {
+      res.status(400).json({ error: 'INVALID_PLATE' })
+      return
+    }
     const inMs = parseIsoWithZone(checkIn)
     const outMs = parseIsoWithZone(checkOut)
     if (inMs === null || outMs === null || outMs <= inMs) {
@@ -63,6 +67,7 @@ export function createApp(): express.Express {
       .filter((p) => p.plate === key && p.vehicle === vehicle)
       .map((p) => monthRange(p.month) as [number, number])
     const baseFee = feeWithPasses(vehicle, inMs, outMs, covered)
+    // R19: phạt cộng vào phí gốc, voucher chỉ tính trên phí gửi
     // R19: phạt cộng vào phí gốc, voucher chỉ tính trên phần phí gửi
     const originalFee = baseFee + (lostTicket ? LOST_TICKET_PENALTY : 0)
     const v = applyVoucher(req.body.voucher, vehicle, outMs, baseFee)

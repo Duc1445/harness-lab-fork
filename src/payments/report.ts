@@ -3,6 +3,7 @@ import type { PaymentWebhookRequest } from './webhook'
 
 const DAY = 86_400_000
 
+// R21: "YYYY-MM-DD" là ngày lịch có thật → [00:00, 00:00 hôm sau) giờ VN, epoch ms.
 // R21: "YYYY-MM-DD" ngày lịch có thật → [00:00, 00:00 hôm sau) giờ VN, epoch ms.
 function dayRange(date: unknown): [number, number] | null {
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
