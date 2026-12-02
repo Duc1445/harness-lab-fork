@@ -1,6 +1,7 @@
 import express from 'express'
 import { type PaymentWebhookRequest, parsePayment, verifySignature } from './payments/webhook'
 import { parkingFee, parseIsoWithZone } from './parking/fee'
+import { applyVoucher } from './parking/voucher'
 
 export function createApp(): express.Express {
   const app = express()
@@ -42,7 +43,13 @@ export function createApp(): express.Express {
       res.status(400).json({ error: 'INVALID_TIME' })
       return
     }
-    res.json({ fee: parkingFee(vehicle, inMs, outMs) })
+    const originalFee = parkingFee(vehicle, inMs, outMs)
+    const v = applyVoucher(req.body.voucher, vehicle, outMs, originalFee)
+    if ('error' in v) {
+      res.status(400).json({ error: v.error })
+      return
+    }
+    res.json({ originalFee, discount: v.discount, fee: originalFee - v.discount })
   })
 
   return app

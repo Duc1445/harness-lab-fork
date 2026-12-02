@@ -27,30 +27,30 @@ describe('POST /parking/fee', () => {
     it(name, async () => {
       const res = await fee(v, A, plus(A, d))
       expect(res.status).toBe(200)
-      expect(res.body).toEqual({ fee: expected })
+      expect(res.body).toEqual({ originalFee: expected, discount: 0, fee: expected })
     })
   }
 
   it('R2/R5: xe máy qua 1 đêm giờ VN (UTC) → 15.000đ', async () => {
     const res = await fee('motorbike', '2026-12-01T16:30:00Z', '2026-12-01T17:30:00Z')
-    expect(res.body).toEqual({ fee: 15000 })
+    expect(res.body).toEqual({ originalFee: 15000, discount: 0, fee: 15000 })
   })
   it('R5: xe máy không qua đêm giờ VN (UTC) → 5.000đ', async () => {
     const res = await fee('motorbike', '2026-12-01T23:30:00Z', '2026-12-02T00:30:00Z')
-    expect(res.body).toEqual({ fee: 5000 })
+    expect(res.body).toEqual({ originalFee: 5000, discount: 0, fee: 5000 })
   })
   it('R2: vào đúng 00:00 không tính mốc → 5.000đ', async () => {
     const res = await fee('motorbike', '2026-12-02T00:00:00+07:00', '2026-12-02T10:00:00+07:00')
-    expect(res.body).toEqual({ fee: 5000 })
+    expect(res.body).toEqual({ originalFee: 5000, discount: 0, fee: 5000 })
   })
   it('R2: ra đúng 00:00 có tính mốc → 15.000đ', async () => {
     const res = await fee('motorbike', '2026-12-01T20:00:00+07:00', '2026-12-02T00:00:00+07:00')
-    expect(res.body).toEqual({ fee: 15000 })
+    expect(res.body).toEqual({ originalFee: 15000, discount: 0, fee: 15000 })
   })
   it('R5: offset +09:00 đổi về giờ VN', async () => {
     // 2026-12-02T01:30+09:00 = 23:30 VN ngày 1; ra 02:30+09:00 = 00:30 VN ngày 2
     const res = await fee('motorbike', '2026-12-02T01:30:00+09:00', '2026-12-02T02:30:00+09:00')
-    expect(res.body).toEqual({ fee: 15000 })
+    expect(res.body).toEqual({ originalFee: 15000, discount: 0, fee: 15000 })
   })
 
   it('R6: vehicle sai → INVALID_VEHICLE', async () => {
